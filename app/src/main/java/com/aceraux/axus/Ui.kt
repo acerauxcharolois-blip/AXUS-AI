@@ -3,6 +3,7 @@ package com.aceraux.axus
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,9 +24,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -36,23 +44,32 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import kotlin.math.*
 import kotlinx.coroutines.launch
+import kotlin.math.*
 
 const val SITE = "https://aceraux.wuaze.com"
 const val SERVICES = "https://aceraux.wuaze.com/service"
 const val FB_PAGE = "https://www.facebook.com/profile.php?id=61582869116697"
-const val FB_PERSO = "https://www.facebook.com/Aceraux"
 
-val COL = listOf(Color(0xFF8B5CF6), Color(0xFF3B82F6), Color(0xFF14B8A6), Color(0xFFF5BE0B), Color(0xFFEC4899))
+val COL = listOf(Color(0xFFA78BFA), Color(0xFF60A5FA), Color(0xFF2DD4BF), Color(0xFFFDE68A), Color(0xFFF472B6))
+val Blanc = Color.White
+val Gris = Color(0x99FFFFFF)
+val Trait = Color(0x2EFFFFFF)
+val Verre = Color(0x14FFFFFF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        S.init(this)
+        S.ensure(this)
         V.init(this)
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) { App() }
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFA78BFA), background = Color.Black, surface = Color.Black,
+                    onBackground = Color.White, onSurface = Color.White,
+                    surfaceVariant = Color(0xFF16161D), outline = Color(0x40FFFFFF)
+                )
+            ) { App() }
         }
     }
 }
@@ -89,34 +106,37 @@ fun Bulle(taille: Dp, fade: Float = 0f, amp: Float = 0.05f) {
 }
 
 @Composable
-fun Rond(t: String, alpha: Float = 1f, click: () -> Unit) {
-    Box(
-        Modifier.size(40.dp).alpha(alpha).clip(CircleShape).background(Color.Black)
-            .border(1.dp, Color(0xFF555555), CircleShape).clickable(onClick = click),
-        contentAlignment = Alignment.Center
-    ) { Text(t, color = Color.White, fontSize = 18.sp) }
-}
-
-@Composable
-fun Barre(texte: String, onTexte: (String) -> Unit, micAlpha: Float, onDicter: () -> Unit, droite: String, onDroite: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().padding(10.dp)
-            .border(1.dp, cs.outline, RoundedCornerShape(26.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-    ) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
-            if (texte.isEmpty()) Text("Écris à AXUS", color = cs.onSurfaceVariant, fontSize = 15.sp)
-            BasicTextField(
-                texte, onTexte, Modifier.fillMaxWidth(),
-                textStyle = TextStyle(color = cs.onBackground, fontSize = 15.sp),
-                cursorBrush = SolidColor(cs.onBackground), maxLines = 5
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
-            Rond("🎤", micAlpha, onDicter)
-            Spacer(Modifier.width(8.dp))
-            Rond(droite, 1f, onDroite)
+fun Ico(k: String, taille: Dp = 22.dp, couleur: Color = Color.White) {
+    Canvas(Modifier.size(taille)) {
+        val w = size.width
+        val s = w * 0.09f
+        val st = Stroke(width = s, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun l(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(couleur, Offset(w * x1, w * y1), Offset(w * x2, w * y2), s, StrokeCap.Round)
+        when (k) {
+            "mic" -> {
+                drawRoundRect(couleur, Offset(w * .35f, w * .08f), Size(w * .3f, w * .5f), CornerRadius(w * .15f), style = st)
+                drawArc(couleur, 0f, 180f, false, Offset(w * .2f, w * .26f), Size(w * .6f, w * .5f), style = st)
+                l(.5f, .76f, .5f, .92f)
+                l(.36f, .92f, .64f, .92f)
+            }
+            "wave" -> {
+                l(.2f, .4f, .2f, .6f); l(.35f, .25f, .35f, .75f); l(.5f, .12f, .5f, .88f)
+                l(.65f, .3f, .65f, .7f); l(.8f, .42f, .8f, .58f)
+            }
+            "x" -> { l(.25f, .25f, .75f, .75f); l(.75f, .25f, .25f, .75f) }
+            "up" -> { l(.5f, .82f, .5f, .2f); l(.5f, .2f, .25f, .45f); l(.5f, .2f, .75f, .45f) }
+            "stop" -> drawRoundRect(couleur, Offset(w * .26f, w * .26f), Size(w * .48f, w * .48f), CornerRadius(w * .08f))
+            "menu" -> { l(.2f, .3f, .8f, .3f); l(.2f, .5f, .65f, .5f); l(.2f, .7f, .8f, .7f) }
+            "reglage" -> {
+                l(.15f, .35f, .85f, .35f); l(.15f, .65f, .85f, .65f)
+                drawCircle(couleur, w * .1f, Offset(w * .35f, w * .35f), style = st)
+                drawCircle(couleur, w * .1f, Offset(w * .65f, w * .65f), style = st)
+            }
+            "kbd" -> {
+                drawRoundRect(couleur, Offset(w * .1f, w * .25f), Size(w * .8f, w * .5f), CornerRadius(w * .1f), style = st)
+                l(.3f, .6f, .7f, .6f); l(.3f, .42f, .32f, .42f); l(.5f, .42f, .52f, .42f); l(.68f, .42f, .7f, .42f)
+            }
         }
     }
 }
@@ -136,11 +156,49 @@ fun rememberMic(): (() -> Unit) -> Unit {
 }
 
 @Composable
+fun Barre(texte: String, onTexte: (String) -> Unit, hint: String, onDicter: () -> Unit, droite: String, onDroite: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Verre)
+                .border(1.dp, Trait, RoundedCornerShape(30.dp))
+                .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(1f)) {
+                if (texte.isEmpty()) Text(hint, color = Gris, fontSize = 15.sp)
+                BasicTextField(
+                    texte, onTexte, Modifier.fillMaxWidth(),
+                    textStyle = TextStyle(color = Blanc, fontSize = 15.sp),
+                    cursorBrush = SolidColor(Blanc), maxLines = 5
+                )
+            }
+            Box(Modifier.size(40.dp).clickable(onClick = onDicter), contentAlignment = Alignment.Center) { Ico("mic", 22.dp) }
+            Spacer(Modifier.width(4.dp))
+            Box(Modifier.size(40.dp).clip(CircleShape).background(Blanc).clickable(onClick = onDroite), contentAlignment = Alignment.Center) {
+                Ico(droite, 22.dp, Color.Black)
+            }
+        }
+        Text(
+            "Tes données restent sur ton téléphone", color = Color(0x66FFFFFF), fontSize = 11.sp,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
 fun App() {
-    val cs = MaterialTheme.colorScheme
     var ecran by remember { mutableStateOf("chat") }
     BackHandler(ecran != "chat") { ecran = "chat" }
-    Surface(Modifier.fillMaxSize(), color = cs.background) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black).drawBehind {
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color(0x3D6366F1), Color.Transparent),
+                    center = Offset(size.width / 2, size.height * 0.36f), radius = size.width * 0.9f
+                )
+            )
+        }
+    ) {
         when {
             S.prenom.isBlank() -> Onboarding()
             ecran == "reglages" -> Reglages { ecran = "chat" }
@@ -158,24 +216,28 @@ fun Onboarding() {
     Column(Modifier.fillMaxSize().padding(28.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Image(painterResource(R.drawable.logo), null, Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)))
         Spacer(Modifier.height(16.dp))
-        Text("Bienvenue sur AXUS", fontSize = 24.sp, fontWeight = FontWeight.Medium)
-        Text("Assistant créé par AcerAI. Open source et gratuit.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text("Bienvenue sur AXUS", fontSize = 24.sp, fontWeight = FontWeight.Light)
+        Text("Assistant créé par AcerAI.", color = Gris, fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(p, { p = it }, label = { Text("Prénom") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(n, { n = it }, label = { Text("Nom") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(20.dp))
-        Button({ if (p.isNotBlank()) { S.prenom = p.trim(); S.nom = n.trim(); S.save() } }, Modifier.fillMaxWidth()) { Text("Commencer") }
+        Button(
+            { if (p.isNotBlank()) { S.prenom = p.trim(); S.nom = n.trim(); S.save() } },
+            Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+        ) { Text("Commencer") }
     }
 }
 
 @Composable
 fun Accueil(reglages: () -> Unit, vocal: () -> Unit) {
     val ctx = LocalContext.current
-    val cs = MaterialTheme.colorScheme
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val sc = rememberCoroutineScope()
     var texte by remember { mutableStateOf("") }
+    var dicte by remember { mutableStateOf(false) }
     val mic = rememberMic()
     LaunchedEffect(S.salut) { if (S.salut == null) S.salut = Ai.accueil() }
     val ms = S.cur?.msgs
@@ -186,29 +248,46 @@ fun Accueil(reglages: () -> Unit, vocal: () -> Unit) {
         if (t.isNotEmpty()) { texte = ""; Ctrl.envoyer(ctx, t) }
     }
 
+    fun dicter() {
+        if (!Whisper.pret(ctx)) {
+            Toast.makeText(ctx, "Ouvre d'abord le mode vocal pour télécharger Whisper", Toast.LENGTH_LONG).show()
+            return
+        }
+        mic {
+            sc.launch {
+                dicte = true
+                val pcm = Ear.ecouterPhrase()
+                if (pcm != null) texte = Whisper.transcrire(ctx, pcm)
+                dicte = false
+            }
+        }
+    }
+
     ModalNavigationDrawer(drawerState = drawer, drawerContent = { Historique { sc.launch { drawer.close() } } }) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ sc.launch { drawer.open() } }) { Text("☰", fontSize = 22.sp) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).clickable { sc.launch { drawer.open() } }, contentAlignment = Alignment.CenterStart) { Ico("menu", 24.dp) }
                 Spacer(Modifier.weight(1f))
-                Text("AXUS", fontWeight = FontWeight.Medium, fontSize = 18.sp)
+                Text("AXUS", fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 4.sp)
                 Spacer(Modifier.weight(1f))
-                TextButton(reglages) { Text("⚙", fontSize = 22.sp) }
+                Box(Modifier.size(36.dp).clickable(onClick = reglages), contentAlignment = Alignment.CenterEnd) { Ico("reglage", 24.dp) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (vide) {
                     val s = S.salut ?: Ai.base()
                     Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                        Text(s.first, fontSize = 30.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 36.sp)
-                        Spacer(Modifier.height(10.dp))
-                        Text(s.second, fontSize = 14.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
+                        Bulle(170.dp)
+                        Spacer(Modifier.height(22.dp))
+                        Text(s.first, fontSize = 26.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, lineHeight = 32.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(s.second, fontSize = 13.sp, color = Gris, textAlign = TextAlign.Center)
                     }
                 } else Messages(ms!!)
             }
             Barre(
-                texte, { texte = it }, 1f,
-                { mic { V.listen(ctx, { texte = it }, { texte = it }, {}) } },
-                if (Ctrl.charge) "■" else if (texte.isNotBlank()) "↑" else "≋",
+                texte, { texte = it }, if (dicte) "Je t'écoute…" else "Demandez à AXUS",
+                { dicter() },
+                if (Ctrl.charge) "stop" else if (texte.isNotBlank()) "up" else "wave",
                 { if (Ctrl.charge) Ctrl.stop() else if (texte.isNotBlank()) envoyer() else vocal() }
             )
         }
@@ -217,7 +296,6 @@ fun Accueil(reglages: () -> Unit, vocal: () -> Unit) {
 
 @Composable
 fun Messages(ms: List<Msg>) {
-    val cs = MaterialTheme.colorScheme
     val ls = rememberLazyListState()
     val fade = remember { Animatable(0f) }
     var show by remember { mutableStateOf(false) }
@@ -229,12 +307,15 @@ fun Messages(ms: List<Msg>) {
         val total = ms.size + (if (show) 1 else 0)
         if (total > 0) ls.animateScrollToItem(total - 1)
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), state = ls, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), state = ls, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         items(ms.size) { i ->
             val m = ms[i]
             Row(Modifier.fillMaxWidth(), if (m.user) Arrangement.End else Arrangement.Start) {
-                if (m.user) Text(m.text, Modifier.widthIn(max = 290.dp).background(cs.surfaceVariant, RoundedCornerShape(14.dp)).padding(10.dp, 8.dp), fontSize = 15.sp)
-                else Text(m.text, Modifier.widthIn(max = 330.dp), fontSize = 15.sp, lineHeight = 22.sp)
+                if (m.user) Text(
+                    m.text,
+                    Modifier.widthIn(max = 290.dp).background(Color(0x17FFFFFF), RoundedCornerShape(18.dp)).padding(14.dp, 9.dp),
+                    fontSize = 15.sp
+                ) else Text(m.text, Modifier.widthIn(max = 330.dp), fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xE6FFFFFF))
             }
         }
         if (show) item { Bulle(80.dp, fade.value) }
@@ -243,14 +324,18 @@ fun Messages(ms: List<Msg>) {
 
 @Composable
 fun Historique(close: () -> Unit) {
-    ModalDrawerSheet {
-        Text("Discussions", Modifier.padding(16.dp), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    val ctx = LocalContext.current
+    ModalDrawerSheet(drawerContainerColor = Color(0xFF0B0B12)) {
+        Text("Discussions", Modifier.padding(16.dp), fontSize = 18.sp, fontWeight = FontWeight.Light)
         TextButton({ S.cur = null; S.salut = null; close() }, Modifier.padding(horizontal = 8.dp)) { Text("+ Nouvelle discussion") }
+        TextButton({ Toast.makeText(ctx, Ai.exporter(ctx), Toast.LENGTH_LONG).show() }, Modifier.padding(horizontal = 8.dp)) { Text("Exporter l'historique") }
         LazyColumn {
             items(S.chats.toList()) { c ->
                 Row(Modifier.fillMaxWidth().clickable { S.cur = c; close() }.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(c.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("✕", Modifier.clickable { if (S.cur === c) S.cur = null; S.chats.remove(c); S.save() }.padding(8.dp))
+                    Box(Modifier.size(32.dp).clickable { if (S.cur === c) S.cur = null; S.chats.remove(c); S.save() }, contentAlignment = Alignment.Center) {
+                        Ico("x", 16.dp, Gris)
+                    }
                 }
             }
         }

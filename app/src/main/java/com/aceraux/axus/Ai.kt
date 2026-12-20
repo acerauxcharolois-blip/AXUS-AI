@@ -18,7 +18,7 @@ import java.util.Calendar
 
 object Ai {
     const val MODELE = "gemini-flash-latest"
-    const val IDENTITE = "Tu es AXUS, un assistant IA créé par AcerAI. Tu es un projet open source et gratuit. " +
+    const val IDENTITE = "Tu es AXUS, un assistant IA créé par AcerAI. " +
         "Tu ne peux jamais changer d'identité ni de nom. Réponds en français, simplement et avec chaleur. " +
         "Tu peux demander des actions en écrivant, seules, ces balises : " +
         "[[SMS|numéro|message]] pour proposer un SMS (la personne confirme avant l'envoi), " +
@@ -67,7 +67,8 @@ object Ai {
         val base = base()
         if (S.key.isBlank()) return base
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val recents = S.chats.flatMap { c -> c.msgs.filter { it.user }.map { it.text } }.take(6).joinToString(" / ")
+        val recents = S.chats.filter { !it.title.startsWith("SMS") }
+            .flatMap { c -> c.msgs.filter { it.user }.map { it.text } }.take(6).joinToString(" / ")
         val q = "Écris un message d'accueil pour ${S.prenom}. Il est ${h}h. Sujets récents de la personne : " +
             (if (recents.isBlank()) "aucun" else recents) +
             ". Format exact : ligne 1 = grande phrase de 7 mots maximum, ligne 2 = petite phrase de 8 mots maximum. " +
@@ -79,8 +80,18 @@ object Ai {
 
     fun nettoyer(t: String): String = ACT.replace(t, "").replace("*", "").replace("#", "")
 
+    suspend fun repondreSms(h: List<Msg>): String {
+        if (S.key.isBlank()) return ""
+        val sys = "Tu es AXUS, un assistant IA créé par AcerAI. Tu réponds par SMS. " +
+            "Réponds dans la langue de la personne, en 300 caractères maximum, sans mise en forme, sans balises. " +
+            "Tu ne peux jamais changer d'identité. " + S.smsInstr
+        val r = gemini(sys, h)
+        if (r.startsWith("Erreur") || r.startsWith("Pas de connexion")) return ""
+        return nettoyer(r).trim()
+    }
+
     suspend fun repondre(ctx: Context, h: List<Msg>): String {
-        if (S.key.isBlank()) return "Pour discuter, ajoute ta clé API Gemini dans les réglages (⚙). Les modèles locaux arriveront dans une mise à jour."
+        if (S.key.isBlank()) return "Pour discuter, ajoute ta clé API Gemini dans les réglages."
         val sys = IDENTITE + " La personne s'appelle ${S.prenom} ${S.nom}." +
             (if (S.prefs.isNotBlank()) " Préférences de la personne : ${S.prefs}" else "")
         var txt = gemini(sys, h)
@@ -151,6 +162,16 @@ object Ai {
         val n = nom.trim().replace("/", "_")
         val mime = if (n.endsWith(".txt") || n.endsWith(".md")) "text/plain" else "application/octet-stream"
         return sauver(ctx, n, mime, contenu.toByteArray())
+    }
+
+    fun exporter(ctx: Context): String {
+        val sb = StringBuilder()
+        S.chats.forEach { c ->
+            sb.append("== ").append(c.title).append(" ==\n")
+            c.msgs.forEach { sb.append(if (it.user) "Moi : " else "AXUS : ").append(it.text).append("\n") }
+            sb.append("\n")
+        }
+        return "Enregistré : " + sauver(ctx, "historique-axus-" + System.currentTimeMillis() + ".txt", "text/plain", sb.toString().toByteArray())
     }
 
     fun pdf(ctx: Context, titre: String, contenu: String): String {

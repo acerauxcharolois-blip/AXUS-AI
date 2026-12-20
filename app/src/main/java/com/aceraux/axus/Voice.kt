@@ -1,74 +1,56 @@
 package com.aceraux.axus
 
 import android.content.Context
-import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 object V {
     private var tts: TextToSpeech? = null
-    private var sr: SpeechRecognizer? = null
+    private var app: Context? = null
     private val h = Handler(Looper.getMainLooper())
+    private var epoch = 0
+    private var vol0 = -1
 
     fun init(c: Context) {
-        tts = TextToSpeech(c.applicationContext) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale.FRENCH }
+        val a = c.applicationContext
+        app = a
+        tts = TextToSpeech(a) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale.FRENCH }
     }
 
-    fun speak(t: String, fin: () -> Unit = {}) {
+    fun speak(t: String, fin: () -> Unit) {
         val tt = tts
         if (tt == null) { fin(); return }
+        val mon = ++epoch
         tt.setSpeechRate(S.vitesse)
         tt.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
-            override fun onDone(id: String?) { h.post { fin() } }
-            override fun onError(id: String?) { h.post { fin() } }
+            override fun onDone(id: String?) { h.post { if (mon == epoch) fin() } }
+            override fun onError(id: String?) { h.post { if (mon == epoch) fin() } }
         })
         val b = Bundle()
         b.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, S.volume)
-        tt.speak(t, TextToSpeech.QUEUE_FLUSH, b, "axus")
+        tt.speak(t.take(3900), TextToSpeech.QUEUE_FLUSH, b, "axus")
     }
 
     fun stop() {
+        epoch++
         tts?.stop()
-        sr?.destroy(); sr = null
-        h.removeCallbacksAndMessages(null)
     }
 
-    fun delayed(ms: Long, f: () -> Unit) { h.postDelayed({ f() }, ms) }
+    fun baisser() {
+        val a = app?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        vol0 = a.getStreamVolume(AudioManager.STREAM_MUSIC)
+        a.setStreamVolume(AudioManager.STREAM_MUSIC, maxOf(1, vol0 / 3), 0)
+    }
 
-    fun listen(c: Context, partiel: (String) -> Unit, ok: (String) -> Unit, err: (Int) -> Unit) {
-        sr?.destroy()
-        val r = SpeechRecognizer.createSpeechRecognizer(c.applicationContext)
-        sr = r
-        r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(p: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(v: Float) {}
-            override fun onBufferReceived(b: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onError(e: Int) { err(e) }
-            override fun onResults(b: Bundle?) {
-                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (t.isNullOrBlank()) err(SpeechRecognizer.ERROR_NO_MATCH) else ok(t)
-            }
-            override fun onPartialResults(b: Bundle?) {
-                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrBlank()) partiel(t)
-            }
-            override fun onEvent(t: Int, p: Bundle?) {}
-        })
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        r.startListening(i)
+    fun restaurer() {
+        val a = app?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (vol0 >= 0) a.setStreamVolume(AudioManager.STREAM_MUSIC, vol0, 0)
+        vol0 = -1
     }
 }

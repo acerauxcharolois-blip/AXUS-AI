@@ -13,6 +13,7 @@ class Chat(val id: Long, var title: String, val msgs: SnapshotStateList<Msg> = m
 
 object S {
     lateinit var p: SharedPreferences
+    var ready = false
     val chats = mutableStateListOf<Chat>()
     var cur by mutableStateOf<Chat?>(null)
     var salut by mutableStateOf<Pair<String, String>?>(null)
@@ -20,17 +21,27 @@ object S {
     var nom by mutableStateOf("")
     var key by mutableStateOf("")
     var prefs by mutableStateOf("")
+    var smsInstr by mutableStateOf("")
+    var smsOn by mutableStateOf(false)
     var vitesse by mutableStateOf(1f)
     var volume by mutableStateOf(1f)
-    val models = mutableStateListOf<String>()
     val dossiers = mutableStateListOf<String>()
 
-    fun init(c: Context) {
+    @Synchronized
+    fun ensure(c: Context) {
+        if (ready) return
+        init(c.applicationContext)
+        ready = true
+    }
+
+    private fun init(c: Context) {
         p = c.getSharedPreferences("axus", 0)
         prenom = p.getString("prenom", "") ?: ""
         nom = p.getString("nom", "") ?: ""
         key = p.getString("key", "") ?: ""
         prefs = p.getString("prefs", "") ?: ""
+        smsInstr = p.getString("smsInstr", "") ?: ""
+        smsOn = p.getBoolean("smsOn", false)
         vitesse = p.getFloat("vit", 1f)
         volume = p.getFloat("vol", 1f)
         val a = JSONArray(p.getString("chats", "[]"))
@@ -44,13 +55,14 @@ object S {
             }
             chats.add(ch)
         }
-        liste(models, "models")
-        liste(dossiers, "dossiers")
+        val d = JSONArray(p.getString("dossiers", "[]"))
+        for (i in 0 until d.length()) dossiers.add(d.getString(i))
     }
 
-    private fun liste(l: MutableList<String>, k: String) {
-        val a = JSONArray(p.getString(k, "[]"))
-        for (i in 0 until a.length()) l.add(a.getString(i))
+    fun chatSms(n: String): Chat {
+        val titre = "SMS · $n"
+        return chats.firstOrNull { it.title == titre }
+            ?: Chat(System.currentTimeMillis(), titre).also { chats.add(0, it) }
     }
 
     fun save() {
@@ -61,9 +73,9 @@ object S {
             a.put(JSONObject().put("id", c.id).put("t", c.title).put("m", m))
         }
         p.edit().putString("prenom", prenom).putString("nom", nom).putString("key", key)
-            .putString("prefs", prefs).putFloat("vit", vitesse).putFloat("vol", volume)
+            .putString("prefs", prefs).putString("smsInstr", smsInstr).putBoolean("smsOn", smsOn)
+            .putFloat("vit", vitesse).putFloat("vol", volume)
             .putString("chats", a.toString())
-            .putString("models", JSONArray(models).toString())
             .putString("dossiers", JSONArray(dossiers).toString()).apply()
     }
 }
